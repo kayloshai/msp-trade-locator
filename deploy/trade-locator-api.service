@@ -1,0 +1,36 @@
+# systemd unit for the Trade Locator API. Install with:
+#   sudo cp deploy/trade-locator-api.service /etc/systemd/system/trade-locator-api.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now trade-locator-api
+#
+# Logs: journalctl -u trade-locator-api -f
+#
+# A separate service/DB/port from msp-api (msp-quotation-generator) - the two
+# apps share a VPS but not a user table or process. Adjust User/WorkingDirectory
+# below to match where you cloned the repo and which user should own the
+# process (don't run this as root).
+
+[Unit]
+Description=MSP Trade Locator API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradelocator
+WorkingDirectory=/opt/msp-trade-locator
+ExecStart=/usr/bin/node server/index.js
+# Loopback only - Caddy/nginx is the only way in from outside the box.
+Environment=API_HOST=127.0.0.1
+EnvironmentFile=/etc/msp-trade-locator.env
+Restart=always
+RestartSec=5
+
+# Basic hardening - remove/relax any of these if they break something you need.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/msp-trade-locator/server
+
+[Install]
+WantedBy=multi-user.target

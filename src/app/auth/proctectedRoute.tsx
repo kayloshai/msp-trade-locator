@@ -1,36 +1,39 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { auth } from "../../firebase/firebase";
+import { api } from "../../api/client";
 import { Navigate, useLocation } from "react-router-dom";
 
-
-import type { User } from "firebase/auth";
+import type { AppUser } from "../../api/client";
 
 interface AuthContextType {
-    user: User | null;
+    user: AppUser | null;
     loading: boolean;
+    refreshUser: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({ user: null, loading: true });
+const AuthContext = createContext<AuthContextType>({ user: null, loading: true, refreshUser: async () => { } });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [user, setUser] = useState<User | null>(auth.currentUser);
+    const [user, setUser] = useState<AppUser | null>(null);
     const [loading, setLoading] = useState(true);
 
+    const refreshUser = async () => {
+        try {
+            const { user: currentUser } = await api.getCurrentUser();
+            setUser(currentUser);
+        } catch {
+            setUser(null);
+        }
+    };
+
     useEffect(() => {
-        const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-            if (firebaseUser) {
-                await firebaseUser.reload();
-                setUser(auth.currentUser);
-            } else {
-                setUser(null);
-            }
+        (async () => {
+            await refreshUser();
             setLoading(false);
-        });
-        return unsubscribe;
+        })();
     }, []);
 
     return (
-        <AuthContext.Provider value={{ user, loading }}>
+        <AuthContext.Provider value={{ user, loading, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );
@@ -53,6 +56,6 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return <>{children}</>;
 };
-export function useAuth(): { user: User | null; loading: boolean } {
+export function useAuth(): AuthContextType {
     return useContext(AuthContext);
 }

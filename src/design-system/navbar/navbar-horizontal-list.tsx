@@ -1,14 +1,13 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../../app/auth/proctectedRoute";
-import { signOut } from "firebase/auth";
-import { auth } from "../../firebase/firebase";
+import { api } from "../../api/client";
 
 interface Props { }
 
 export const Navbar = ({ }: Props) => {
     const [menuOpen, setMenuOpen] = useState(false);
-    const { user, loading } = useAuth();
+    const { user, loading, refreshUser } = useAuth();
     const navigate = useNavigate();
 
     // Helper to close menu on mobile
@@ -19,7 +18,8 @@ export const Navbar = ({ }: Props) => {
     };
 
     const handleLogout = async () => {
-        await signOut(auth);
+        await api.logout();
+        await refreshUser();
         navigate("/login");
     };
 

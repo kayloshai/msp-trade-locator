@@ -13,6 +13,9 @@ import { About } from './app/pages/about'
 import { Quote } from './app/pages/quote'
 import { SignUp } from './app/pages/signUp'
 import { Login } from './app/pages/login'
+import { EmailVerificationPending } from './app/pages/EmailVerificationPending'
+import { VerifyEmail } from './app/pages/VerifyEmail'
+import { ResetPassword } from './app/pages/ResetPassword'
 import { AccountSettings } from './app/protectedPages/accountsSettings'
 import { AuthProvider, ProtectedRoute } from './app/auth/proctectedRoute'
 import { Electrical } from './app/pages/services/electrical'
@@ -46,6 +49,9 @@ function App() {
               <Route path="/quote" element={<Quote />} />
               <Route path="/login" element={<Login />} />
               <Route path="/sign-up" element={<SignUp />} />
+              <Route path="/email-verification-pending" element={<EmailVerificationPending />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               {/* Authenticated routes */}
               <Route
                 path="/"
