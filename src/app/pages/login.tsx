@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { TextInput } from "../../design-system/inputs/TextInput";
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "../../firebase/firebase";
-import { sendEmailVerification } from "firebase/auth";
+import { api, ApiError } from "../../api/client";
+import { useAuth } from "../auth/proctectedRoute";
 
 interface Props {
     className?: string;
@@ -22,9 +21,9 @@ function isValidEmail(email: string) {
 
 export const Login = ({
     className,
-    placeholder1 = "Username",
+    placeholder1 = "Email",
     placeholder2 = "Password",
-    type1 = "text",
+    type1 = "email",
     type2 = "password",
     button1Label = "Login",
     button2Label = "Cancel",
@@ -32,12 +31,15 @@ export const Login = ({
 }: Props) => {
     const [value1, setValue1] = useState("");
     const [value2, setValue2] = useState("");
+    const [needsMfa, setNeedsMfa] = useState(false);
+    const [otpCode, setOtpCode] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [resetSent, setResetSent] = useState<string | null>(null);
     const [showReset, setShowReset] = useState(false);
     const [resetEmail, setResetEmail] = useState("");
     const navigate = useNavigate();
+    const { refreshUser } = useAuth();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -54,22 +56,33 @@ export const Login = ({
         }
         setLoading(true);
         try {
-            const userCredential = await signInWithEmailAndPassword(auth, value1, value2);
-            const user = userCredential.user;
-            await user.reload();
-            if (!user.emailVerified) {
-                await sendEmailVerification(user);
-                setError("Please verify your email address. We've sent you a new verification email.");
-                // Add a "Resend Email" button option
+            const result = await api.login({ email: value1, password: value2 });
+            if (result.needsMfa) {
+                setNeedsMfa(true);
                 return;
             }
             if (onSubmit) onSubmit(value1, value2);
+            await refreshUser();
             localStorage.setItem("loginTimestamp", Date.now().toString());
-            navigate("/", { state: { userEmail: userCredential.user.email } });
-            //console.log("Login successful:", user);
-        } catch (err: any) {
-            setError(err.message || "Login failed");
-            console.log("Login failed:", err);
+            navigate("/", { state: { userEmail: result.user?.email } });
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Login failed");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleOtpSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setError(null);
+        setLoading(true);
+        try {
+            const result = await api.verifyTotp(otpCode);
+            await refreshUser();
+            localStorage.setItem("loginTimestamp", Date.now().toString());
+            navigate("/", { state: { userEmail: result.user.email } });
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Verification failed");
         } finally {
             setLoading(false);
         }
@@ -85,16 +98,16 @@ export const Login = ({
         }
         setLoading(true);
         try {
-            await sendPasswordResetEmail(auth, resetEmail);
-            setResetSent("A password reset email has been sent. Please check your inbox.");
+            await api.requestPasswordReset(resetEmail);
+            setResetSent("If that email has an account, a password reset email has been sent. Please check your inbox.");
             setTimeout(() => {
                 setShowReset(false);
                 setResetSent(null);
                 setError(null);
                 setResetEmail("");
             }, 2000); // Show message for 2 seconds, then return to login
-        } catch (err: any) {
-            setError(err.message || "Failed to send password reset email.");
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Failed to send password reset email.");
         } finally {
             setLoading(false);
         }
@@ -102,7 +115,33 @@ export const Login = ({
 
     return (
         <div className={`inputbox-container d-flex justify-content-center align-items-center ${className || ""}`} style={{ minHeight: "300px" }}>
-            {!showReset ? (
+            {needsMfa ? (
+                <form
+                    onSubmit={handleOtpSubmit}
+                    className="d-flex flex-column align-items-center gap-3 bg-light p-4 rounded shadow"
+                    style={{ minWidth: 300 }}
+                >
+                    <h2 className="mb-3">Enter your code</h2>
+                    <p className="small text-center">Enter the 6-digit code from your authenticator app.</p>
+                    <TextInput
+                        id="login-otp"
+                        label="Authentication code"
+                        type="text"
+                        placeholder="123456"
+                        value={otpCode}
+                        onChange={e => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        autoComplete="one-time-code"
+                    />
+                    {error && (
+                        <div className="text-danger small w-100 text-center" aria-live="polite">
+                            {error}
+                        </div>
+                    )}
+                    <button className="btn btn-primary" type="submit" disabled={loading || otpCode.length !== 6}>
+                        {loading ? "Verifying..." : "Verify"}
+                    </button>
+                </form>
+            ) : !showReset ? (
                 <form
                     onSubmit={handleSubmit}
                     className="d-flex flex-column align-items-center gap-3 bg-light p-4 rounded shadow"

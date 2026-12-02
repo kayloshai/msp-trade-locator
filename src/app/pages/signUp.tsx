@@ -1,8 +1,6 @@
 import { useState, useRef } from "react";
 import { TextInput } from "../../design-system/inputs/TextInput";
-import { auth, db } from "../../firebase/firebase"; // Adjust the import based on your project structure
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { api, ApiError } from "../../api/client";
 import { useNavigate } from "react-router-dom";
 
 interface Props {
@@ -30,6 +28,7 @@ export const SignUp = ({ className }: Props) => {
     const [emailTouched, setEmailTouched] = useState(false);
     const [passwordTouched, setPasswordTouched] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
     const usernameRef = useRef<HTMLInputElement>(null);
     const navigate = useNavigate();
 
@@ -48,37 +47,14 @@ export const SignUp = ({ className }: Props) => {
             return;
         }
 
+        setSubmitting(true);
         try {
-            // Create user with email and password
-            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-            const user = userCredential.user;
-
-            // Optionally update displayName
-            await updateProfile(user, { displayName: username });
-
-            // Send email verification
-            await sendEmailVerification(user);
-
-            // Redirect to email verification pending page
+            await api.signup({ email, password, displayName: username });
             navigate("/email-verification-pending");
-
-            // Create a Firestore document for the user
-            await setDoc(doc(db, "users", user.uid), {
-                email: user.email,
-                displayName: username,
-                createdAt: new Date(),
-                // Add any other custom fields here
-            });
-
-            // Redirect to logged-in landing page
-            navigate("/login");
-        } catch (error: any) {
-            if (error.code === "auth/email-already-in-use") {
-                setFormError("This email address is already in use. Please use a different email or log in.");
-            } else {
-                setFormError(error.message || "Sign up failed. Please try again.");
-            }
-            console.error(error);
+        } catch (error) {
+            setFormError(error instanceof ApiError ? error.message : "Sign up failed. Please try again.");
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -168,12 +144,13 @@ export const SignUp = ({ className }: Props) => {
                         className="btn btn-primary flex-grow-1"
                         type="submit"
                         disabled={
+                            submitting ||
                             password !== confirmPassword ||
                             !isValidEmail(email) ||
                             !isValidPassword(password)
                         }
                     >
-                        Sign Up
+                        {submitting ? "Signing up..." : "Sign Up"}
                     </button>
                     <button
                         type="button"

@@ -13,6 +13,7 @@ dist-ssr
 *.local
 .env
 *.log
+server/data.sqlite
 
 # Editor directories and files
 .vscode/*
