@@ -6,9 +6,9 @@
 # Logs: journalctl -u trade-locator-api -f
 #
 # A separate service/DB/port from msp-api (msp-quotation-generator) - the two
-# apps share a VPS but not a user table or process. Adjust User/WorkingDirectory
-# below to match where you cloned the repo and which user should own the
-# process (don't run this as root).
+# apps share a VPS but not a user table or process. Runs as root to match
+# how this VPS is already set up; adjust WorkingDirectory below if you
+# cloned the repo somewhere other than /opt/msp-trade-locator.
 
 [Unit]
 Description=MSP Trade Locator API
@@ -17,7 +17,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=tradelocator
+User=root
 WorkingDirectory=/opt/msp-trade-locator
 ExecStart=/usr/bin/node server/index.js
 # Loopback only - Caddy/nginx is the only way in from outside the box.
@@ -26,7 +26,8 @@ EnvironmentFile=/etc/msp-trade-locator.env
 Restart=always
 RestartSec=5
 
-# Basic hardening - remove/relax any of these if they break something you need.
+# Hardening that still applies even running as root - sandboxes the process's
+# filesystem view regardless of the user it runs as.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
