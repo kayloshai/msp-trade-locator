@@ -137,6 +137,31 @@ sudo systemctl restart caddy
 journalctl -u caddy -f   # watch for "certificate obtained successfully"
 ```
 
+**`/etc/caddy/Caddyfile` is server-only - never sync it to/from a Mac or
+PC.** This block has silently vanished from the live file more than once
+(root cause still unconfirmed, suspected to be some local sync/backup tool
+touching it), which surfaces as every request to `trade.mspss.tech` failing
+the TLS handshake outright (`tlsv1 alert internal error` /
+`ERR_SSL_PROTOCOL_ERROR`) even though the Let's Encrypt cert is still on
+disk - check `journalctl -u caddy --since "2 min ago" | grep domains` after
+a restart; if `trade.mspss.tech` isn't in the `"domains"` list Caddy logs,
+the block is missing and needs re-appending (commands above). To make a
+silent overwrite much harder, the file is kept immutable on this VPS:
+
+```bash
+sudo chattr +i /etc/caddy/Caddyfile   # lock it
+lsattr /etc/caddy/Caddyfile           # confirm the "i" flag is set
+```
+
+Any deliberate future edit (adding another app's block, re-appending this
+one, etc.) needs to unlock it first, then re-lock it afterward:
+
+```bash
+sudo chattr -i /etc/caddy/Caddyfile
+# ...edit, validate, reload...
+sudo chattr +i /etc/caddy/Caddyfile
+```
+
 ## 7. Firewall
 
 Already enabled for the other app; nothing new to open since this app is
