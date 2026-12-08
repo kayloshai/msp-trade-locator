@@ -41,27 +41,9 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
     }, []);
 
-    // log the current location whenever it changes
-    // useEffect(() => {
-    //     console.log("Current stored location:", location);
-    // }, [location]);
-
-    // Block app if location is not available
-    if (locationError || !location) {
-        return (
-            <div style={{ minHeight: "100vh" }} className="d-flex flex-column justify-content-center align-items-center bg-light">
-                <h2>Location Required</h2>
-                <p>{locationError || "Waiting for location..."}</p>
-                <button
-                    className="btn btn-primary mt-3"
-                    onClick={() => window.location.reload()}
-                >
-                    Retry
-                </button>
-            </div>
-        );
-    }
-
+    // Location is requested in the background but never blocks the app - pages
+    // that use it (services.tsx, googleMapPicker.tsx) already treat `location`
+    // as optional and fall back gracefully when it's null.
     return (
         <LocationContext.Provider value={{ location, setLocation, locationError }}>
             {children}
