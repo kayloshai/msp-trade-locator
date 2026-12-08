@@ -1,13 +1,17 @@
 # Caddy config - HTTPS is automatic (Let's Encrypt), no certbot needed.
-# Replace trades.yourdomain.com, then:
-#   sudo cp deploy/Caddyfile /etc/caddy/sites/trade-locator.caddy  (or merge into your main Caddyfile)
+# This is appended into /etc/caddy/Caddyfile alongside msp-quotation-generator's
+# sites (never overwrite that file - see the append command below). If this
+# block ever goes missing from the live Caddyfile again, re-run:
+#   printf '\n' | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+#   cat deploy/Caddyfile | sudo tee -a /etc/caddy/Caddyfile
+#   sudo caddy validate --config /etc/caddy/Caddyfile
 #   sudo systemctl reload caddy
 #
 # /api goes to this app's own API (loopback-only - see trade-locator-api.service,
 # port 4100, distinct from msp-quotation-generator's API on port 4000/4002),
 # everything else is the built SPA with client-side routing fallback.
 
-trades.yourdomain.com {
+trade.mspss.tech {
 	encode zstd gzip
 
 	handle /api/* {
